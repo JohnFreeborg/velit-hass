@@ -15,6 +15,11 @@ from custom_components.velit.switch import (
     _PRIME_DURATION,
 )
 
+from custom_components.velit.const import (
+    HEATER_CMD_START_FUELPUMP,
+    HEATER_CMD_STOP_FUELPUMP,
+    HEATER_CMD_RESIDUAL_FUEL_CLEARANCE
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -260,7 +265,7 @@ class TestPrimeSwitchActions:
         entity, coord = _make_prime_entity()
         with patch.object(entity, "_run_prime", new=AsyncMock()):
             await entity.async_turn_on()
-        coord._client.send_command.assert_awaited_once_with(0x05, bytes([0x00]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_START_FUELPUMP, bytes([0x00]))
 
     async def test_turn_on_sets_priming_state(self):
         entity, coord = _make_prime_entity()
@@ -309,7 +314,7 @@ class TestPrimeSwitchRunPrime:
         coord.prime_remaining = 1
         with patch("asyncio.sleep", new_callable=AsyncMock):
             await entity._run_prime()
-        coord._client.send_command.assert_awaited_once_with(0x06, bytes([0x00]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_STOP_FUELPUMP, bytes([0x00]))
 
     async def test_auto_stop_resets_state(self):
         entity, coord = _make_prime_entity()
@@ -328,7 +333,7 @@ class TestPrimeSwitchRunPrime:
         with patch("asyncio.sleep", side_effect=asyncio.CancelledError):
             with pytest.raises(asyncio.CancelledError):
                 await entity._run_prime()
-        coord._client.send_command.assert_awaited_once_with(0x06, bytes([0x00]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_STOP_FUELPUMP, bytes([0x00]))
 
     async def test_cancelled_resets_state(self):
         entity, coord = _make_prime_entity()
@@ -384,7 +389,7 @@ class TestCleaningSwitchActions:
     async def test_turn_on_sends_command_and_starts_cleaning(self):
         entity, coord = _make_cleaning_entity()
         await entity.async_turn_on()
-        coord._client.send_command.assert_awaited_once_with(0x09, bytes([0x00]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_RESIDUAL_FUEL_CLEARANCE, bytes([0x00]))
         coord.start_cleaning.assert_called_once()
 
     async def test_turn_on_triggers_refresh(self):

@@ -44,6 +44,22 @@ HEATER_START_BYTE = 0x55
 HEATER_RESPONSE_START = 0xAA
 HEATER_MFG_CODE = bytes([0x53, 0x46])  # "SF" — validated in every heater response
 
+#
+# Heater commands
+#
+HEATER_CMD_START = 0x01
+HEATER_CMD_SHUTDOWN = 0x02
+HEATER_CMD_SET_MODE = 0x00
+HEATER_CMD_START_FUELPUMP = 0x05
+HEATER_CMD_STOP_FUELPUMP = 0x06
+HEATER_CMD_SET_MANUAL_LEVEL = 0x07
+HEATER_CMD_SET_THERMOSTAT_TEMP = 0x08
+HEATER_CMD_RESIDUAL_FUEL_CLEARANCE = 0x09
+HEATER_CMD_QUERY_STATE_1 = 0x0A
+HEATER_CMD_QUERY_STATE_2 = 0x0B
+# Only works on firmware capable of over-the-air (OTA) updates
+HEATER_CMD_GET_FIRMWARE_VERSION = 0x6A
+
 # Heater packet addressing — verified on hardware (2026-03-25, Velit 4000P).
 # The slave address 0x0000002D is a fixed constant on all known Velit heaters — it is NOT
 # derived from the BLE MAC address and does not uniquely identify a device at the protocol
@@ -61,6 +77,16 @@ AC_END_BYTES = bytes([0x0D, 0x0A])
 AC_COMMAND_INTERVAL_MS = 400  # minimum ms between commands per protocol spec
 AC_RESPONSE_TIMEOUT_S = 3     # seconds before a command is considered failed
 AC_MAX_RETRIES = 3            # attempts before marking device unavailable
+
+#
+# AC commands
+#
+AC_CMD_ONOFF_STATE = 0x01
+AC_CMD_OPERATION_MODE = 0x02
+AC_CMD_THERMOSTAT_TEMP = 0x03
+AC_CMD_FAN_SPEED = 0x04
+AC_CMD_INLET_AIR_TEMP = 0x07
+AC_CMD_FAULT = 0x0B
 
 # Temperature encoding — both devices transmit hex values, not raw degrees.
 # C range: 4–37 displayed, 0x04–0x25 transmitted

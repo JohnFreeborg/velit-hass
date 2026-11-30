@@ -15,6 +15,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from custom_components.velit.ac_client import VelitACClient
 from custom_components.velit.heater_client import VelitHeaterClient
 
+from custom_components.velit.const import (
+    HEATER_CMD_START,
+    HEATER_CMD_QUERY_STATE_1,
+    HEATER_CMD_QUERY_STATE_2,
+    AC_CMD_ONOFF_STATE,
+    AC_CMD_THERMOSTAT_TEMP
+)
+
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 MASTER = bytes([0x00, 0x00, 0x00, 0x01])
 SLAVE = bytes([0x00, 0x00, 0x00, 0x2D])
@@ -46,27 +54,27 @@ class TestHeaterNotificationCorrelation:
         return client
 
     async def test_matching_func_resolves_pending(self):
-        client = self._client_with_pending(0x0A)
-        client._on_notification(None, _heater_rsp(0x0A))
+        client = self._client_with_pending(HEATER_CMD_QUERY_STATE_1)
+        client._on_notification(None, _heater_rsp(HEATER_CMD_QUERY_STATE_1))
         assert client._pending.done()
-        assert client._pending.result()["func"] == 0x0A
+        assert client._pending.result()["func"] == HEATER_CMD_QUERY_STATE_1
 
     async def test_mismatched_func_ignored(self):
         # A late Query 1 response must not be delivered as the answer to Query 2.
-        client = self._client_with_pending(0x0B)
-        client._on_notification(None, _heater_rsp(0x0A))
+        client = self._client_with_pending(HEATER_CMD_QUERY_STATE_2)
+        client._on_notification(None, _heater_rsp(HEATER_CMD_QUERY_STATE_1))
         assert not client._pending.done()
 
     async def test_invalid_packet_ignored_while_pending(self):
         # A corrupt notification must not resolve the command as failed —
         # the valid response may still arrive within the timeout.
-        client = self._client_with_pending(0x0A)
+        client = self._client_with_pending(HEATER_CMD_QUERY_STATE_1)
         client._on_notification(None, bytearray(b"\x00\x01\x02"))
         assert not client._pending.done()
 
     async def test_unsolicited_notification_without_pending_is_safe(self):
         client = VelitHeaterClient(MagicMock(), ADDRESS)
-        client._on_notification(None, _heater_rsp(0x0A))  # must not raise
+        client._on_notification(None, _heater_rsp(HEATER_CMD_QUERY_STATE_1))  # must not raise
 
 
 # ---------------------------------------------------------------------------
@@ -82,18 +90,18 @@ class TestACNotificationCorrelation:
         return client
 
     async def test_matching_func_resolves_pending(self):
-        client = self._client_with_pending(0x01)
-        client._on_notification(None, _ac_rsp(0x01))
+        client = self._client_with_pending(AC_CMD_ONOFF_STATE)
+        client._on_notification(None, _ac_rsp(AC_CMD_ONOFF_STATE))
         assert client._pending.done()
-        assert client._pending.result()["func"] == 0x01
+        assert client._pending.result()["func"] == AC_CMD_ONOFF_STATE
 
     async def test_mismatched_func_ignored(self):
-        client = self._client_with_pending(0x03)
-        client._on_notification(None, _ac_rsp(0x01))
+        client = self._client_with_pending(AC_CMD_THERMOSTAT_TEMP)
+        client._on_notification(None, _ac_rsp(AC_CMD_ONOFF_STATE))
         assert not client._pending.done()
 
     async def test_invalid_packet_ignored_while_pending(self):
-        client = self._client_with_pending(0x01)
+        client = self._client_with_pending(AC_CMD_ONOFF_STATE)
         client._on_notification(None, bytearray(b"\x5a\x5a"))
         assert not client._pending.done()
 
@@ -134,9 +142,9 @@ class TestACUnavailableRecovery:
         client.unavailable = True
         client._enforce_interval = AsyncMock()
         client._write_and_wait = AsyncMock(
-            return_value={"func": 0x01, "data": b"\x01", "product_code": 0x01}
+            return_value={"func": AC_CMD_ONOFF_STATE, "data": b"\x01", "product_code": 0x01}
         )
-        result = await client._execute_with_retry(0x01, b"\x00")
+        result = await client._execute_with_retry(AC_CMD_ONOFF_STATE, b"\x00")
         assert result is not None
         assert client.unavailable is False
 
@@ -145,7 +153,7 @@ class TestACUnavailableRecovery:
         client._connected = True
         client.unavailable = True
         client._last_unavailable_probe = time.monotonic()
-        assert await client.send_command(0x01, b"\x00") is None
+        assert await client.send_command(AC_CMD_ONOFF_STATE, b"\x00") is None
 
     async def test_failure_keeps_unavailable(self):
         client = VelitACClient(MagicMock(), ADDRESS)
@@ -153,7 +161,7 @@ class TestACUnavailableRecovery:
         client._consecutive_failures = 3
         client._enforce_interval = AsyncMock()
         client._write_and_wait = AsyncMock(return_value=None)
-        result = await client._execute_with_retry(0x01, b"\x00")
+        result = await client._execute_with_retry(AC_CMD_ONOFF_STATE, b"\x00")
         assert result is None
         assert client.unavailable is True
 
@@ -177,22 +185,22 @@ class TestHeaterQueryRetry:
         return client, result
 
     async def test_query_retried_once_after_miss(self):
-        ok = {"func": 0x0A, "data": b"\x01"}
-        client, result = await self._run(0x0A, [None, ok])
+        ok = {"func": HEATER_CMD_QUERY_STATE_1, "data": b"\x01"}
+        client, result = await self._run(HEATER_CMD_QUERY_STATE_1, [None, ok])
         assert result == ok
         assert client._write_and_wait.await_count == 2
 
     async def test_query_gives_up_after_one_retry(self):
-        client, result = await self._run(0x0B, [None, None])
+        client, result = await self._run(HEATER_CMD_QUERY_STATE_2, [None, None])
         assert result is None
         assert client._write_and_wait.await_count == 2
 
     async def test_control_command_never_retried(self):
-        client, result = await self._run(0x01, [None, {"func": 0x01}])
+        client, result = await self._run(HEATER_CMD_START, [None, {"func": HEATER_CMD_START}])
         assert result is None
         assert client._write_and_wait.await_count == 1
 
     async def test_successful_query_not_retried(self):
-        client, _ = await self._run(0x0A, [{"func": 0x0A, "data": b"\x01"}])
+        client, _ = await self._run(HEATER_CMD_QUERY_STATE_1, [{"func": HEATER_CMD_QUERY_STATE_1, "data": b"\x01"}])
         assert client._write_and_wait.await_count == 1
 
