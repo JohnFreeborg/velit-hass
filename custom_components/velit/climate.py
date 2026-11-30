@@ -485,18 +485,18 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         if hvac_mode == HVACMode.OFF:
-            await self.coordinator._client.send_command(AC_CMD_SET_ONOFF_STATE, bytes([0x01]))
+            await self.coordinator._client.send_command(AC_CMD_ONOFF_STATE, bytes([0x01]))
         else:
             # Power on first if currently off, then set mode.
             if self.hvac_mode == HVACMode.OFF:
-                await self.coordinator._client.send_command(AC_CMD_SET_ONOFF_STATE, bytes([0x02]))
+                await self.coordinator._client.send_command(AC_CMD_ONOFF_STATE, bytes([0x02]))
             mode_map = {
                 HVACMode.COOL: _AC_MODE_COOL,
                 HVACMode.FAN_ONLY: _AC_MODE_FAN,
             }
             code = mode_map.get(hvac_mode)
             if code is not None:
-                await self.coordinator._client.send_command(AC_CMD_SET_OPERATION_MODE, bytes([code]))
+                await self.coordinator._client.send_command(AC_CMD_OPERATION_MODE, bytes([code]))
         self._optimistic_hvac_mode = hvac_mode
         self.async_write_ha_state()
         self.coordinator._post_command_fast_polls = 6
@@ -510,7 +510,7 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
                 HVACMode.FAN_ONLY: _AC_MODE_FAN,
             }
             code = mode_map.get(self._last_hvac_mode, _AC_MODE_COOL)
-            await self.coordinator._client.send_command(AC_CMD_SET_OPERATION_MODE, bytes([code]))
+            await self.coordinator._client.send_command(AC_CMD_OPERATION_MODE, bytes([code]))
         else:
             preset_map = {
                 AC_PRESET_ENERGY_SAVING: _AC_MODE_ENERGY_SAVING,
@@ -519,7 +519,7 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
             }
             code = preset_map.get(preset_mode)
             if code is not None:
-                await self.coordinator._client.send_command(AC_CMD_SET_OPERATION_MODE, bytes([code]))
+                await self.coordinator._client.send_command(AC_CMD_OPERATION_MODE, bytes([code]))
         self._optimistic_preset_mode = preset_mode
         self.async_write_ha_state()
         self.coordinator._post_command_fast_polls = 6
@@ -541,7 +541,7 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
             value = round(celsius_to_fahrenheit(clamped))
         else:
             value = round(clamped)
-        await self.coordinator._client.send_command(AC_CMD_SET_THERMOSTAT_TEMP, bytes([value]))
+        await self.coordinator._client.send_command(AC_CMD_THERMOSTAT_TEMP, bytes([value]))
         self.coordinator._post_command_fast_polls = 6
         await self.coordinator.async_request_refresh()
 
@@ -551,7 +551,7 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
         if fan_mode not in FAN_MODES:
             _LOGGER.warning("Ignoring invalid fan mode %r — must be one of %s", fan_mode, FAN_MODES)
             return
-        await self.coordinator._client.send_command(AC_CMD_SET_FAN_SPEED, bytes([int(fan_mode)]))
+        await self.coordinator._client.send_command(AC_CMD_FAN_SPEED, bytes([int(fan_mode)]))
         self.coordinator._post_command_fast_polls = 6
         await self.coordinator.async_request_refresh()
 
