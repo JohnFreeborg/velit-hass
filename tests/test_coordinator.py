@@ -18,6 +18,18 @@ from custom_components.velit.coordinator import (
     VelitHeaterCoordinator,
 )
 
+from custom_components.velit.const import (
+    HEATER_CMD_QUERY_STATE_1,
+    HEATER_CMD_QUERY_STATE_2,
+    HEATER_CMD_GET_FIRMWARE_VERSION,
+    AC_CMD_ONOFF_STATE,
+    AC_CMD_OPERATION_MODE,
+    AC_CMD_THERMOSTAT_TEMP,
+    AC_CMD_FAN_SPEED,
+    AC_CMD_INLET_AIR_TEMP,
+    AC_CMD_FAULT
+)
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -245,7 +257,7 @@ class TestHeaterFirmwareVersionQuery:
     async def test_firmware_version_parsed(self):
         coord = await self._make_coord()
         coord._client.send_command = AsyncMock(
-            return_value={"data": _FW_RESPONSE_DATA, "func": 0x6A}
+            return_value={"data": _FW_RESPONSE_DATA, "func": HEATER_CMD_GET_FIRMWARE_VERSION}
         )
         await coord._async_query_firmware_version()
         assert coord.firmware_version == "3.13"
@@ -259,7 +271,7 @@ class TestHeaterFirmwareVersionQuery:
     async def test_firmware_version_none_on_short_response(self):
         coord = await self._make_coord()
         coord._client.send_command = AsyncMock(
-            return_value={"data": bytes(10), "func": 0x6A}
+            return_value={"data": bytes(10), "func": HEATER_CMD_GET_FIRMWARE_VERSION}
         )
         await coord._async_query_firmware_version()
         assert coord.firmware_version is None
@@ -293,7 +305,7 @@ class TestVelitHeaterCoordinatorPoll:
 
     async def test_raises_on_q2_none(self):
         coord = await self._make_coord()
-        q1_response = {"data": Q1_DATA_F, "func": 0x0A}
+        q1_response = {"data": Q1_DATA_F, "func": HEATER_CMD_QUERY_STATE_1}
         coord._client.send_command = AsyncMock(
             side_effect=[q1_response, None]
         )
@@ -302,8 +314,8 @@ class TestVelitHeaterCoordinatorPoll:
 
     async def test_returns_data_on_success(self):
         coord = await self._make_coord()
-        q1_response = {"data": Q1_DATA_F, "func": 0x0A}
-        q2_response = {"data": Q2_DATA, "func": 0x0B}
+        q1_response = {"data": Q1_DATA_F, "func": HEATER_CMD_QUERY_STATE_1}
+        q2_response = {"data": Q2_DATA, "func": HEATER_CMD_QUERY_STATE_2}
         coord._client.send_command = AsyncMock(
             side_effect=[q1_response, q2_response]
         )
@@ -329,12 +341,12 @@ class TestVelitACCoordinatorPoll:
     def _mock_responses(self, power=0x02, mode=1, temp=24, fan=3, inlet=0x18, fault=0x00):
         """Build the ordered list of send_command responses for a full AC poll."""
         return [
-            {"data": bytes([power]), "func": 0x01},  # power
-            {"data": bytes([mode]),  "func": 0x02},  # mode
-            {"data": bytes([temp]),  "func": 0x03},  # temp
-            {"data": bytes([fan]),   "func": 0x04},  # fan
-            {"data": bytes([inlet]), "func": 0x07},  # inlet temp
-            {"data": bytes([fault]), "func": 0x0B},  # fault
+            {"data": bytes([power]), "func": AC_CMD_ONOFF_STATE},  # power
+            {"data": bytes([mode]),  "func": AC_CMD_OPERATION_MODE},  # mode
+            {"data": bytes([temp]),  "func": AC_CMD_THERMOSTAT_TEMP},  # temp
+            {"data": bytes([fan]),   "func": AC_CMD_FAN_SPEED},  # fan
+            {"data": bytes([inlet]), "func": AC_CMD_INLET_AIR_TEMP},  # inlet temp
+            {"data": bytes([fault]), "func": AC_CMD_FAULT},  # fault
         ]
 
     async def test_raises_on_power_none(self):
@@ -378,7 +390,7 @@ class TestVelitACCoordinatorPoll:
         # Power query succeeds; mode query returns None.
         coord._client.send_command = AsyncMock(
             side_effect=[
-                {"data": bytes([0x02]), "func": 0x01},
+                {"data": bytes([0x02]), "func": AC_CMD_ONOFF_STATE},
                 None,
             ]
         )

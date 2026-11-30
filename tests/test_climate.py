@@ -21,6 +21,17 @@ from custom_components.velit.climate import (
     AC_PRESET_TURBO,
 )
 
+from custom_components.velit.const import (
+    HEATER_CMD_START,
+    HEATER_CMD_SHUTDOWN,
+    HEATER_CMD_SET_MODE,
+    HEATER_CMD_SET_THERMOSTAT_TEMP,
+    HEATER_CMD_SET_MANUAL_LEVEL,
+    AC_CMD_ONOFF_STATE,
+    AC_CMD_OPERATION_MODE,
+    AC_CMD_THERMOSTAT_TEMP,
+    AC_CMD_FAN_SPEED
+    )
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -217,24 +228,24 @@ class TestHeaterClimateActions:
     async def test_set_hvac_off(self):
         entity, coord = _heater_entity()
         await entity.async_set_hvac_mode(HVACMode.OFF)
-        coord._client.send_command.assert_called_once_with(0x02, bytes([0x00]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_SHUTDOWN, bytes([0x00]))
         coord.async_request_refresh.assert_called_once()
 
     async def test_set_hvac_heat_manual(self):
         entity, coord = _heater_entity()
         await entity.async_set_hvac_mode(HVACMode.HEAT)
-        coord._client.send_command.assert_called_once_with(0x01, bytes([0x01]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_START, bytes([0x01]))
 
     async def test_set_hvac_heat_auto(self):
         data = {**_make_heater_coord().data, "work_mode": 2}
         entity, coord = _heater_entity(data=data)
         await entity.async_set_hvac_mode(HVACMode.HEAT)
-        coord._client.send_command.assert_called_once_with(0x01, bytes([0x02]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_START, bytes([0x02]))
 
     async def test_set_fan_mode_sends_gear_command(self):
         entity, coord = _heater_entity()
         await entity.async_set_fan_mode("4")
-        coord._client.send_command.assert_called_once_with(0x07, bytes([4]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_SET_MANUAL_LEVEL, bytes([4]))
 
     async def test_set_fan_mode_arms_fast_polls(self):
         entity, coord = _heater_entity()
@@ -244,24 +255,24 @@ class TestHeaterClimateActions:
     async def test_set_preset_auto(self):
         entity, coord = _heater_entity()
         await entity.async_set_preset_mode("Auto")
-        coord._client.send_command.assert_called_once_with(0x00, bytes([0x02]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_SET_MODE, bytes([0x02]))
 
     async def test_set_preset_manual(self):
         entity, coord = _heater_entity()
         await entity.async_set_preset_mode("Manual")
-        coord._client.send_command.assert_called_once_with(0x00, bytes([0x01]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_SET_MODE, bytes([0x01]))
 
     async def test_set_temperature_celsius(self):
         entity, coord = _heater_entity(temp_unit=UnitOfTemperature.CELSIUS)
         await entity.async_set_temperature(temperature=24.0)
-        coord._client.send_command.assert_called_once_with(0x08, bytes([24]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_SET_THERMOSTAT_TEMP, bytes([24]))
 
     async def test_set_temperature_converts_to_fahrenheit_for_f_device(self):
         """Device is in °F mode — we must send °F to avoid flipping the LCD unit."""
         entity, coord = _heater_entity(temp_unit=UnitOfTemperature.FAHRENHEIT)
         # 24°C → 75.2°F → rounds to 75
         await entity.async_set_temperature(temperature=24.0)
-        coord._client.send_command.assert_called_once_with(0x08, bytes([75]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_SET_THERMOSTAT_TEMP, bytes([75]))
 
     async def test_refresh_called_after_fan_mode(self):
         entity, coord = _heater_entity()
@@ -273,12 +284,12 @@ class TestHeaterClimateActions:
         # async_set_hvac_mode(HEAT) since OFF/HEAT are the only modes.
         entity, coord = _heater_entity()
         await entity.async_turn_on()
-        coord._client.send_command.assert_called_once_with(0x01, bytes([0x01]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_START, bytes([0x01]))
 
     async def test_turn_off_sends_shutdown_command(self):
         entity, coord = _heater_entity()
         await entity.async_turn_off()
-        coord._client.send_command.assert_called_once_with(0x02, bytes([0x00]))
+        coord._client.send_command.assert_called_once_with(HEATER_CMD_SHUTDOWN, bytes([0x00]))
 
 
 # ---------------------------------------------------------------------------
@@ -468,29 +479,29 @@ class TestACClimateActions:
     async def test_set_preset_energy_saving(self):
         entity, coord = _ac_entity()
         await entity.async_set_preset_mode(AC_PRESET_ENERGY_SAVING)
-        coord._client.send_command.assert_called_once_with(0x02, bytes([0x04]))
+        coord._client.send_command.assert_called_once_with(AC_CMD_OPERATION_MODE, bytes([0x04]))
 
     async def test_set_preset_none_restores_last_mode(self):
         entity, coord = _ac_entity()
         entity._last_hvac_mode = HVACMode.FAN_ONLY
         await entity.async_set_preset_mode(AC_PRESET_NONE)
-        coord._client.send_command.assert_called_once_with(0x02, bytes([0x03]))
+        coord._client.send_command.assert_called_once_with(AC_CMD_OPERATION_MODE, bytes([0x03]))
 
     async def test_set_temperature_celsius(self):
         entity, coord = _ac_entity(temp_unit=UnitOfTemperature.CELSIUS)
         await entity.async_set_temperature(temperature=25.0)
-        coord._client.send_command.assert_called_once_with(0x03, bytes([25]))
+        coord._client.send_command.assert_called_once_with(AC_CMD_THERMOSTAT_TEMP, bytes([25]))
 
     async def test_set_temperature_fahrenheit_device(self):
         entity, coord = _ac_entity(temp_unit=UnitOfTemperature.FAHRENHEIT)
         # 25°C → 77°F
         await entity.async_set_temperature(temperature=25.0)
-        coord._client.send_command.assert_called_once_with(0x03, bytes([77]))
+        coord._client.send_command.assert_called_once_with(AC_CMD_THERMOSTAT_TEMP, bytes([77]))
 
     async def test_set_fan_mode(self):
         entity, coord = _ac_entity()
         await entity.async_set_fan_mode("4")
-        coord._client.send_command.assert_called_once_with(0x04, bytes([4]))
+        coord._client.send_command.assert_called_once_with(AC_CMD_FAN_SPEED, bytes([4]))
 
     async def test_refresh_called_after_action(self):
         entity, coord = _ac_entity()
@@ -530,7 +541,7 @@ class TestACClimateActions:
         # No override: the ClimateEntity default routes to async_set_hvac_mode(OFF).
         entity, coord = _ac_entity()
         await entity.async_turn_off()
-        coord._client.send_command.assert_called_once_with(0x01, bytes([0x01]))
+        coord._client.send_command.assert_called_once_with(AC_CMD_ONOFF_STATE, bytes([0x01]))
 
 
 # ---------------------------------------------------------------------------
@@ -591,22 +602,22 @@ class TestHeaterWriteValidation:
     async def test_set_temperature_clamps_above_max(self):
         entity, coord = _heater_entity()
         await entity.async_set_temperature(temperature=50.0)
-        coord._client.send_command.assert_awaited_once_with(0x08, bytes([37]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_SET_THERMOSTAT_TEMP, bytes([37]))
 
     async def test_set_temperature_clamps_below_min(self):
         entity, coord = _heater_entity()
         await entity.async_set_temperature(temperature=-10.0)
-        coord._client.send_command.assert_awaited_once_with(0x08, bytes([4]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_SET_THERMOSTAT_TEMP, bytes([4]))
 
     async def test_set_temperature_clamps_above_max_fahrenheit_device(self):
         entity, coord = _heater_entity(temp_unit=UnitOfTemperature.FAHRENHEIT)
         await entity.async_set_temperature(temperature=100.0)
-        coord._client.send_command.assert_awaited_once_with(0x08, bytes([99]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_SET_THERMOSTAT_TEMP, bytes([99]))
 
     async def test_set_temperature_in_range_unchanged(self):
         entity, coord = _heater_entity()
         await entity.async_set_temperature(temperature=22.0)
-        coord._client.send_command.assert_awaited_once_with(0x08, bytes([22]))
+        coord._client.send_command.assert_awaited_once_with(HEATER_CMD_SET_THERMOSTAT_TEMP, bytes([22]))
 
     async def test_set_fan_mode_rejects_out_of_range_gear(self):
         entity, coord = _heater_entity()
@@ -623,12 +634,12 @@ class TestACWriteValidation:
     async def test_set_temperature_clamps_above_max(self):
         entity, coord = _ac_entity()
         await entity.async_set_temperature(temperature=45.0)
-        coord._client.send_command.assert_awaited_once_with(0x03, bytes([30]))
+        coord._client.send_command.assert_awaited_once_with(AC_CMD_THERMOSTAT_TEMP, bytes([30]))
 
     async def test_set_temperature_clamps_below_min(self):
         entity, coord = _ac_entity()
         await entity.async_set_temperature(temperature=5.0)
-        coord._client.send_command.assert_awaited_once_with(0x03, bytes([17]))
+        coord._client.send_command.assert_awaited_once_with(AC_CMD_THERMOSTAT_TEMP, bytes([17]))
 
     async def test_set_fan_mode_rejects_out_of_range_speed(self):
         entity, coord = _ac_entity()

@@ -26,7 +26,15 @@ from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DEVICE_TYPE_AC, DEVICE_TYPE_HEATER, DOMAIN
+from .const import (
+    DEVICE_TYPE_AC,
+    DEVICE_TYPE_HEATER,
+    DOMAIN,
+    HEATER_CMD_START_FUELPUMP,
+    HEATER_CMD_STOP_FUELPUMP,
+    HEATER_CMD_RESIDUAL_FUEL_CLEARANCE
+)
+
 from .coordinator import VelitACCoordinator, VelitHeaterCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -151,7 +159,7 @@ class VelitHeaterFuelPrimingSwitch(CoordinatorEntity[VelitHeaterCoordinator], Sw
         """Start the fuel pump prime cycle."""
         if self.coordinator.priming:
             return
-        await self.coordinator._client.send_command(0x05, bytes([0x00]))
+        await self.coordinator._client.send_command(HEATER_CMD_START_FUELPUMP, bytes([0x00]))
         self.coordinator.priming = True
         self.coordinator.prime_remaining = _PRIME_DURATION
         self._prime_task = asyncio.create_task(self._run_prime())
@@ -189,11 +197,11 @@ class VelitHeaterFuelPrimingSwitch(CoordinatorEntity[VelitHeaterCoordinator], Sw
                 self.coordinator.prime_remaining -= 1
                 self.async_write_ha_state()
                 self.coordinator._notify_prime_tick()
-            await self.coordinator._client.send_command(0x06, bytes([0x00]))
+            await self.coordinator._client.send_command(HEATER_CMD_STOP_FUELPUMP, bytes([0x00]))
             _LOGGER.debug("Fuel pump prime auto-stopped after %ds", _PRIME_DURATION)
         except asyncio.CancelledError:
             cancelled = True
-            await self.coordinator._client.send_command(0x06, bytes([0x00]))
+            await self.coordinator._client.send_command(HEATER_CMD_STOP_FUELPUMP, bytes([0x00]))
             _LOGGER.debug("Fuel pump prime stopped early")
         finally:
             self.coordinator.priming = False
@@ -247,7 +255,7 @@ class VelitHeaterCleaningSwitch(CoordinatorEntity[VelitHeaterCoordinator], Switc
         """Send the cleaning command and mark cycle as active."""
         if self.coordinator.cleaning:
             return
-        await self.coordinator._client.send_command(0x09, bytes([0x00]))
+        await self.coordinator._client.send_command(HEATER_CMD_RESIDUAL_FUEL_CLEARANCE, bytes([0x00]))
         self.coordinator.start_cleaning()
         self.async_write_ha_state()
         await self.coordinator.async_request_refresh()

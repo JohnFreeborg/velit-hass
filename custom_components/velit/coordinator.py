@@ -45,6 +45,16 @@ from .const import (
     SELF_HEAL_MIN_HOLD_DEFAULT,
     SELF_HEAL_REF_DELTA_C,
     SELF_HEAL_REF_DELTA_F,
+    HEATER_CMD_QUERY_STATE_1,
+    HEATER_CMD_QUERY_STATE_2,
+    HEATER_CMD_SET_THERMOSTAT_TEMP,
+    HEATER_CMD_GET_FIRMWARE_VERSION,
+    AC_CMD_ONOFF_STATE,
+    AC_CMD_OPERATION_MODE,
+    AC_CMD_THERMOSTAT_TEMP,
+    AC_CMD_FAN_SPEED,
+    AC_CMD_INLET_AIR_TEMP,
+    AC_CMD_FAULT
 )
 from .heater_client import VelitHeaterClient
 from .packet_utils import fahrenheit_to_celsius
@@ -422,7 +432,7 @@ class VelitHeaterCoordinator(_VelitBaseCoordinator):
         """
         self._fw_query_attempts += 1
         try:
-            rsp = await self._client.send_command(0x6A, bytes([0x01]))
+            rsp = await self._client.send_command(HEATER_CMD_GET_FIRMWARE_VERSION, bytes([0x01]))
             if rsp is None or len(rsp.get("data", b"")) < 16:
                 _LOGGER.warning("Firmware version query (0x6A) returned no usable response")
                 return
@@ -466,11 +476,11 @@ class VelitHeaterCoordinator(_VelitBaseCoordinator):
         return data
 
     async def _async_poll(self) -> dict:
-        q1 = await self._client.send_command(0x0A, bytes([0x00]))
+        q1 = await self._client.send_command(HEATER_CMD_QUERY_STATE_1, bytes([0x00]))
         if q1 is None:
             raise UpdateFailed("No response to Query 1 (0x0A)")
 
-        q2 = await self._client.send_command(0x0B, bytes([0x00]))
+        q2 = await self._client.send_command(HEATER_CMD_QUERY_STATE_2, bytes([0x00]))
         if q2 is None:
             raise UpdateFailed("No response to Query 2 (0x0B)")
 
@@ -572,7 +582,7 @@ class VelitHeaterCoordinator(_VelitBaseCoordinator):
         self._last_self_heal_mono = now
         setpoint_raw = data["set_temp_raw"]
         try:
-            await self._client.send_command(0x08, bytes([setpoint_raw]))
+            await self._client.send_command(HEATER_CMD_SET_THERMOSTAT_TEMP, bytes([setpoint_raw]))
         except Exception as exc:
             _LOGGER.warning("Self-heal setpoint re-send failed: %s", exc)
             return
@@ -698,26 +708,26 @@ class VelitACCoordinator(_VelitBaseCoordinator):
         return data
 
     async def _async_poll(self) -> dict:
-        power_rsp = await self._client.send_command(0x01, bytes([0x00]))
+        power_rsp = await self._client.send_command(AC_CMD_ONOFF_STATE, bytes([0x00]))
         if power_rsp is None:
             raise UpdateFailed("No response to power query (0x01)")
 
-        mode_rsp = await self._client.send_command(0x02, bytes([0x00]))
+        mode_rsp = await self._client.send_command(AC_CMD_OPERATION_MODE, bytes([0x00]))
         if mode_rsp is None:
             raise UpdateFailed("No response to mode query (0x02)")
 
-        temp_rsp = await self._client.send_command(0x03, bytes([0x00]))
+        temp_rsp = await self._client.send_command(AC_CMD_THERMOSTAT_TEMP, bytes([0x00]))
         if temp_rsp is None:
             raise UpdateFailed("No response to temperature query (0x03)")
 
-        fan_rsp = await self._client.send_command(0x04, bytes([0x00]))
+        fan_rsp = await self._client.send_command(AC_CMD_FAN_SPEED, bytes([0x00]))
         if fan_rsp is None:
             raise UpdateFailed("No response to fan speed query (0x04)")
 
         # Inlet temp and fault: do not raise on failure — device may not respond
         # to these while powered off.
-        inlet_rsp = await self._client.send_command(0x07, bytes([0x00]))
-        fault_rsp = await self._client.send_command(0x0B, bytes([0x00]))
+        inlet_rsp = await self._client.send_command(AC_CMD_INLET_AIR_TEMP, bytes([0x00]))
+        fault_rsp = await self._client.send_command(AC_CMD_FAULT, bytes([0x00]))
 
         set_temp_raw = temp_rsp["data"][0]
         if not self._unit_detected:
