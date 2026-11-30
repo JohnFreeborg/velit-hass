@@ -79,6 +79,11 @@
       }
     }
   },
+  "exceptions": {
+    "command_failed": {
+      "message": "The device did not respond. The command may not have reached it. Try again."
+    }
+  },
   "entity": {
     "climate": {
       "heater": {
