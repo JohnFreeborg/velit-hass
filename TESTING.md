@@ -62,12 +62,11 @@ Work through these in order. The heater should be powered on throughout.
 **Climate entity**
 - [ ] Current temperature displayed matches inlet sensor
 - [ ] Target temperature matches what is set on the physical device
-- [ ] HVAC mode reflects device state (off/heat/fan only)
+- [ ] HVAC mode reflects device state (off/heat)
 - [ ] Preset reflects device mode (manual/thermostat)
 
 **Commands — confirm each is acknowledged by the device**
 - [ ] Set HVAC mode to Heat — device starts up
-- [ ] Set HVAC mode to Fan Only — device runs ventilation only
 - [ ] Set HVAC mode to Off — device shuts down
 - [ ] Set target temperature — device acknowledges new setpoint
 - [ ] Set fan mode (gear) 1 through 5 — device changes gear level
@@ -84,19 +83,16 @@ Work through these in order. The heater should be powered on throughout.
 
 ### AC Checklist
 
-**Note: AC hardware testing has not yet been completed. The AC entity is
-implemented based on the protocol specification but has not been verified
-against a real unit. All AC results should be reported as new findings.**
+Work through these in order. The AC should be powered on throughout.
 
 **Connection**
 - [ ] Integration sets up without error
 - [ ] Device appears in Settings → Devices & Services
 
 **Climate entity**
-- [ ] HVAC mode: cool, heat, fan only, dry — each acknowledged by device
+- [ ] HVAC mode: cool, fan only — each acknowledged by device
 - [ ] Presets: energy saving, sleep, turbo — each acknowledged
 - [ ] Fan speed 1–5 — each acknowledged
-- [ ] Swing on/off — acknowledged
 - [ ] Target temperature — acknowledged
 
 **Open questions requiring hardware confirmation**
