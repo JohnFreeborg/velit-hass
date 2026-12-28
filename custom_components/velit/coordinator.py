@@ -62,7 +62,17 @@ from .packet_utils import fahrenheit_to_celsius
 _LOGGER = logging.getLogger(__name__)
 
 POLL_INTERVAL_DEFAULT = 30  # seconds
-_ACTIVE_POLL_INTERVAL = timedelta(seconds=5)
+# When faster polling is desired after commands, these periods are used from last element to first.
+# If we are faster polling due to cleaning or device state, the first element is used.
+# This provides faster UI response, but doesn't overwhelm BLE.
+_ACTIVE_POLL_INTERVALS = [
+    timedelta(seconds=5),
+    timedelta(seconds=5),
+    timedelta(seconds=4),
+    timedelta(seconds=2),
+    timedelta(seconds=1)
+    ]
+
 # Number of consecutive poll failures tolerated before entities go unavailable.
 # A single BLE notification timeout is common during active device operations
 # and should not immediately surface as "unavailable" in the UI.
@@ -274,12 +284,14 @@ class _VelitBaseCoordinator(DataUpdateCoordinator):
         Pass machine_state=0 for device types that have no transitional states (AC).
         """
         if self.cleaning or machine_state in _ACTIVE_MACHINE_STATES or self._post_command_fast_polls > 0:
-            if self.update_interval != _ACTIVE_POLL_INTERVAL:
-                self.update_interval = _ACTIVE_POLL_INTERVAL
             if self._post_command_fast_polls > 0:
                 self._post_command_fast_polls -= 1
+            ix = min(self._post_command_fast_polls, len(_ACTIVE_POLL_INTERVALS)-1)
+            if self.update_interval != _ACTIVE_POLL_INTERVALS[ix]:
+                self.update_interval = _ACTIVE_POLL_INTERVALS[ix]
         elif self.update_interval != self._configured_interval:
             self.update_interval = self._configured_interval
+        _LOGGER.debug("Set update_interval to %d seconds", self.update_interval.total_seconds())
 
     @abstractmethod
     async def _async_poll(self) -> dict:
