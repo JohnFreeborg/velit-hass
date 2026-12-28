@@ -284,9 +284,9 @@ class VelitHeaterClimateEntity(CoordinatorEntity[VelitHeaterCoordinator], Climat
             await async_send_checked(self.coordinator._client, HEATER_CMD_START, bytes([mode_byte]))
         # Write expected state immediately so the UI responds without waiting
         # for the next poll. Coordinator confirmation or window expiry clears it.
+        self.coordinator._post_command_fast_polls = 6
         self._optimistic_hvac_mode = hvac_mode
         self.async_write_ha_state()
-        self.coordinator._post_command_fast_polls = 6
         await self.coordinator.async_request_refresh()
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
@@ -302,9 +302,9 @@ class VelitHeaterClimateEntity(CoordinatorEntity[VelitHeaterCoordinator], Climat
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         mode_byte = _HEATER_MODE_THERMOSTAT if preset_mode == "Auto" else _HEATER_MODE_MANUAL
         await async_send_checked(self.coordinator._client, HEATER_CMD_SET_MODE, bytes([mode_byte]))
+        self.coordinator._post_command_fast_polls = 6
         self._optimistic_preset_mode = preset_mode
         self.async_write_ha_state()
-        self.coordinator._post_command_fast_polls = 6
         await self.coordinator.async_request_refresh()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
@@ -498,9 +498,9 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
             code = mode_map.get(hvac_mode)
             if code is not None:
                 await async_send_checked(self.coordinator._client, AC_CMD_OPERATION_MODE, bytes([code]))
+        self.coordinator._post_command_fast_polls = 6
         self._optimistic_hvac_mode = hvac_mode
         self.async_write_ha_state()
-        self.coordinator._post_command_fast_polls = 6
         await self.coordinator.async_request_refresh()
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
@@ -521,9 +521,9 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
             code = preset_map.get(preset_mode)
             if code is not None:
                 await async_send_checked(self.coordinator._client, AC_CMD_OPERATION_MODE, bytes([code]))
+        self.coordinator._post_command_fast_polls = 6
         self._optimistic_preset_mode = preset_mode
         self.async_write_ha_state()
-        self.coordinator._post_command_fast_polls = 6
         await self.coordinator.async_request_refresh()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
