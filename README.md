@@ -65,10 +65,9 @@ with the model and firmware version so the table can be updated.
 
 **Air Conditioner**
 - Power on/off
-- Modes: cool, heat, fan only, dry
+- Modes: cool, fan only
 - Presets: energy saving, sleep, turbo
 - Fan speed control (levels 1–5)
-- Swing control
 - Target temperature
 - Sensor entities: inlet temperature, fault code
 - BLE connection switch — release the device to the Velit mobile app without removing
