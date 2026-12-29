@@ -282,6 +282,64 @@ class TestHeaterFirmwareVersionQuery:
         await coord._async_query_firmware_version()
         assert coord.firmware_version is None
 
+    async def test_not_ready_reply_is_retried_until_version_arrives(self):
+        coord = await self._make_coord()
+        not_ready = _FW_RESPONSE_DATA[:14] + b"\xff\xff" + _FW_RESPONSE_DATA[16:]
+        q1 = {"data": Q1_DATA_F, "func": HEATER_CMD_QUERY_STATE_1}
+        q2 = {"data": Q2_DATA, "func": HEATER_CMD_QUERY_STATE_2}
+        version = {"data": not_ready, "func": HEATER_CMD_GET_FIRMWARE_VERSION}
+
+        async def reply(func, data):
+            return {HEATER_CMD_QUERY_STATE_1: q1, HEATER_CMD_QUERY_STATE_2: q2}.get(func, version)
+
+        coord._client.send_command = AsyncMock(side_effect=reply)
+        # More polls than the attempt limit for heaters that never answer.
+        for _ in range(5):
+            await coord._async_update_data()
+            assert coord.firmware_version is None
+        version["data"] = _FW_RESPONSE_DATA
+        await coord._async_update_data()
+        assert coord.firmware_version == "3.13"
+
+    async def test_gives_up_when_heater_never_answers(self):
+        coord = await self._make_coord()
+        q1 = {"data": Q1_DATA_F, "func": HEATER_CMD_QUERY_STATE_1}
+        q2 = {"data": Q2_DATA, "func": HEATER_CMD_QUERY_STATE_2}
+
+        async def reply(func, data):
+            return {HEATER_CMD_QUERY_STATE_1: q1, HEATER_CMD_QUERY_STATE_2: q2}.get(func)
+
+        coord._client.send_command = AsyncMock(side_effect=reply)
+        for _ in range(5):
+            await coord._async_update_data()
+        sent = [c.args[0] for c in coord._client.send_command.call_args_list]
+        assert sent.count(HEATER_CMD_GET_FIRMWARE_VERSION) == 3
+
+
+async def test_late_firmware_version_reaches_device_page(hass):
+    """A version learned after setup must replace what the device page shows."""
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain="velit", data={"device_type": "heater", "address": "AA:BB:CC:DD:EE:FF"}
+    )
+    entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("velit", "AA:BB:CC:DD:EE:FF")},
+        sw_version="655.35",
+    )
+    with patch("custom_components.velit.coordinator.VelitHeaterClient") as mock_cls:
+        coord = VelitHeaterCoordinator(hass, entry)
+        coord._client = mock_cls.return_value
+    coord._client.send_command = AsyncMock(
+        return_value={"data": _FW_RESPONSE_DATA, "func": HEATER_CMD_GET_FIRMWARE_VERSION}
+    )
+    await coord._async_query_firmware_version()
+    assert registry.async_get(device.id).sw_version == "3.13"
+
 
 # ---------------------------------------------------------------------------
 # Heater coordinator — poll raises UpdateFailed on no response
