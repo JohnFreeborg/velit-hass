@@ -24,6 +24,7 @@ from datetime import datetime, timedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -67,6 +68,10 @@ _ACTIVE_POLL_INTERVAL = timedelta(seconds=5)
 # A single BLE notification timeout is common during active device operations
 # and should not immediately surface as "unavailable" in the UI.
 _POLL_FAILURE_TOLERANCE = 2
+
+# Version value (func 0x6A) the heater sends before it is ready to report the
+# real one, seen shortly after connecting.
+_FIRMWARE_NOT_READY = 0xFFFF
 
 # Machine states that warrant faster polling — device is mid-transition.
 # Settled states: 0 (Standby), 1 (Normal), 3 (Overtemp Standby). Overtemp Standby
@@ -428,7 +433,8 @@ class VelitHeaterCoordinator(_VelitBaseCoordinator):
         (single data point — encoding consistent with known decimal-integer convention).
         Logs a warning and leaves firmware_version as None on any failure.
         Gives up after 3 attempts — some firmware never answers 0x6A and
-        re-querying every poll cycle only produces log spam.
+        re-querying every poll cycle only produces log spam. A 0xFFFF reply does
+        not count toward that: the heater answers, it just is not ready yet.
         """
         self._fw_query_attempts += 1
         try:
@@ -437,10 +443,27 @@ class VelitHeaterCoordinator(_VelitBaseCoordinator):
                 _LOGGER.warning("Firmware version query (0x6A) returned no usable response")
                 return
             val = int.from_bytes(rsp["data"][14:16], "big")
+            if val == _FIRMWARE_NOT_READY:
+                self._fw_query_attempts = 0
+                _LOGGER.debug("Heater %s: firmware version not ready, asking again next poll", self._address)
+                return
             self.firmware_version = f"{val // 100}.{val % 100:02d}"
             _LOGGER.debug("Heater %s: firmware version %s", self._address, self.firmware_version)
         except Exception as exc:
             _LOGGER.warning("Firmware version query (0x6A) failed: %s", exc)
+            return
+        self._update_device_firmware_version()
+
+    def _update_device_firmware_version(self) -> None:
+        """Show the version on the device page.
+
+        HA reads an entity's device_info only when the entity is added, so a
+        version learned on a later poll has to be written to the registry.
+        """
+        registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(registry, self._entry.entry_id):
+            if (DOMAIN, self._address) in device.identifiers:
+                registry.async_update_device(device.id, sw_version=self.firmware_version)
 
     async def _async_update_data(self) -> dict:
         data = await super()._async_update_data()

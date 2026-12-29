@@ -164,8 +164,8 @@ class VelitHeaterClimateEntity(CoordinatorEntity[VelitHeaterCoordinator], Climat
 
     @property
     def device_info(self) -> DeviceInfo:
-        # Evaluated on each state write so sw_version is populated as soon as
-        # the coordinator queries it on the first poll (initially None).
+        # HA reads this once, when the entity is added. If the version is not
+        # known by then, the coordinator updates the device when it arrives.
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.data["address"])},
             name=self._entry.data.get(CONF_NAME, self._entry.data["address"]),
