@@ -8,3 +8,7 @@ ruff
 aiousbwatcher
 pyserial
 pyudev
+habluetooth==7.1.2
+bluetooth-auto-recovery==1.6.4
+bleak==3.0.2
+serialx==1.11.0
