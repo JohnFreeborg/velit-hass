@@ -69,6 +69,7 @@ with the model and firmware version so the table can be updated.
 - Modes: cool, fan only
 - Presets: Eco, Sleep, Turbo
 - Fan Level control (1–5)
+- Optional swing on/off for units with motorized vanes (see Options)
 - Target temperature
 - Sensor entities: inlet temperature, fault code
 - BLE connection switch — release the device to the Velit mobile app without removing
@@ -169,6 +170,9 @@ Velit → Configure**:
   Thresholds use your HA unit system. It never acts while the heater is running, priming,
   cleaning, or right after a command, and at most once an hour. A Last Self-heal
   diagnostic sensor shows when it last acted and why.
+- **Swing control** (AC only) — off by default. Adds a swing on/off control to the climate
+  card. Turn it on only if your AC has motorized vanes, since the integration cannot detect
+  them. Turning swing off stops the vanes where they are.
 - **Mark unavailable on fault** — when enabled, the climate entity becomes unavailable
   while a fault code is active, preventing commands that the device would silently ignore.
 

@@ -59,6 +59,7 @@
         "data": {
           "poll_interval": "Poll interval (seconds)",
           "unavailable_on_fault": "Show device as unavailable when fault is active",
+          "swing_enabled": "Swing control",
           "self_heal_enabled": "Error 16 self-heal",
           "self_heal_hours": "Self-heal after the heater temperature is unchanged for (hours)",
           "self_heal_min_hold": "Minimum unchanged time for sensor and altitude triggers (minutes)",
@@ -68,6 +69,7 @@
           "self_heal_alt_delta": "Altitude change (ft or m)"
         },
         "data_description": {
+          "swing_enabled": "Adds a swing on/off control to the climate card. Turn this on only if your AC has motorized vanes, since they cannot be detected.",
           "self_heal_enabled": "When the heater's temperature reading stops changing in Standby or Overtemp Standby (the Error 16 signature), re-send the current setpoint to clear it. The setpoint itself does not change.",
           "self_heal_hours": "Longer for heaters boxed in or shaded, shorter for heaters open to the cabin.",
           "self_heal_min_hold": "The reference sensor and altitude triggers only count once the heater's reading has held still this long. A working heater's reading can sit on one degree for several minutes. Default 30.",

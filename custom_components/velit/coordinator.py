@@ -38,6 +38,7 @@ from .const import (
     CONF_SELF_HEAL_MIN_HOLD,
     CONF_SELF_HEAL_REF_DELTA,
     CONF_SELF_HEAL_REF_ENTITY,
+    CONF_SWING_ENABLED,
     DOMAIN,
     SELF_HEAL_ALT_DELTA_FT,
     SELF_HEAL_ALT_DELTA_M,
@@ -54,7 +55,8 @@ from .const import (
     AC_CMD_THERMOSTAT_TEMP,
     AC_CMD_FAN_SPEED,
     AC_CMD_INLET_AIR_TEMP,
-    AC_CMD_FAULT
+    AC_CMD_FAULT,
+    AC_CMD_SWING,
 )
 from .heater_client import VelitHeaterClient
 from .packet_utils import fahrenheit_to_celsius
@@ -682,8 +684,8 @@ class VelitACCoordinator(_VelitBaseCoordinator):
     """Coordinator for Velit AC devices (protocol V1.01).
 
     Polls power (0x01), mode (0x02), temperature (0x03), fan speed (0x04),
-    swing (0x10), inlet air temperature (0x07), and fault info (0x0B) on
-    each cycle.
+    inlet air temperature (0x07), and fault info (0x0B) on each cycle, plus
+    swing (0x10) when swing control is enabled in the options.
 
     Data dict keys:
       power             int     — 0x01 = off, 0x02 = on (func 0x01 response)
@@ -693,11 +695,14 @@ class VelitACCoordinator(_VelitBaseCoordinator):
       inlet_temp_c      float | None  — inlet air temperature in Celsius (raw byte = °C)
       fault_code        int     — raw fault code (0 = no fault)
       fault_name        str     — human-readable fault description
+      swing             int | None    — 1 = sweeping, 2 = stopped (None if disabled
+                                        in the options or not answered)
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry, name=f"Velit AC {entry.data['address']}")
         self._client = VelitACClient(self.hass, self._address)
+        self._swing_enabled: bool = entry.options.get(CONF_SWING_ENABLED, False)
         self._unit_detected = False
 
     async def _async_update_data(self) -> dict:
@@ -729,6 +734,13 @@ class VelitACCoordinator(_VelitBaseCoordinator):
         inlet_rsp = await self._client.send_command(AC_CMD_INLET_AIR_TEMP, bytes([0x00]))
         fault_rsp = await self._client.send_command(AC_CMD_FAULT, bytes([0x00]))
 
+        # Swing is optional too: a missed reply must not fail the whole poll.
+        swing: int | None = None
+        if self._swing_enabled:
+            swing_rsp = await self._client.send_command(AC_CMD_SWING, bytes([0x00]))
+            if swing_rsp is not None and swing_rsp["data"]:
+                swing = swing_rsp["data"][0]
+
         set_temp_raw = temp_rsp["data"][0]
         if not self._unit_detected:
             self.temp_unit = self._detect_temp_unit(set_temp_raw)
@@ -754,4 +766,5 @@ class VelitACCoordinator(_VelitBaseCoordinator):
             "inlet_temp_c": inlet_temp_c,
             "fault_code": fault_code,
             "fault_name": fault_name,
+            "swing": swing,
         }

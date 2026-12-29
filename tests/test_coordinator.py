@@ -27,7 +27,9 @@ from custom_components.velit.const import (
     AC_CMD_THERMOSTAT_TEMP,
     AC_CMD_FAN_SPEED,
     AC_CMD_INLET_AIR_TEMP,
-    AC_CMD_FAULT
+    AC_CMD_FAULT,
+    AC_CMD_SWING,
+    CONF_SWING_ENABLED,
 )
 
 # ---------------------------------------------------------------------------
@@ -330,9 +332,10 @@ class TestVelitHeaterCoordinatorPoll:
 
 
 class TestVelitACCoordinatorPoll:
-    async def _make_coord(self):
+    async def _make_coord(self, options=None):
         hass = _make_hass()
         entry = _make_entry(device_type="ac")
+        entry.options = options or {}
         with patch("custom_components.velit.coordinator.VelitACClient") as mock_cls:
             coord = VelitACCoordinator(hass, entry)
             coord._client = mock_cls.return_value
@@ -405,6 +408,29 @@ class TestVelitACCoordinatorPoll:
         data = await coord._async_poll()
         assert data["fault_code"] == 3
         assert data["fault_name"] != "No Fault"
+
+    async def test_swing_not_queried_by_default(self):
+        coord = await self._make_coord()
+        coord._client.send_command = AsyncMock(side_effect=self._mock_responses())
+        data = await coord._async_poll()
+        assert data["swing"] is None
+        assert AC_CMD_SWING not in [c.args[0] for c in coord._client.send_command.call_args_list]
+
+    @pytest.mark.parametrize(
+        ("swing_rsp", "expected"),
+        [
+            ({"data": bytes([0x01]), "func": AC_CMD_SWING}, 1),
+            ({"data": bytes([0x02]), "func": AC_CMD_SWING}, 2),
+            (None, None),  # a missed reply leaves the rest of the poll intact
+        ],
+    )
+    async def test_swing_polled_when_enabled(self, swing_rsp, expected):
+        coord = await self._make_coord(options={CONF_SWING_ENABLED: True})
+        coord._client.send_command = AsyncMock(side_effect=[*self._mock_responses(), swing_rsp])
+        data = await coord._async_poll()
+        assert coord._client.send_command.call_args.args == (AC_CMD_SWING, bytes([0x00]))
+        assert data["swing"] == expected
+        assert data["fan_speed"] == 3
 
     def test_adjust_poll_interval_decrements_fast_poll_counter(self):
         coord = self._make_coord_sync()
