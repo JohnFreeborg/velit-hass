@@ -523,3 +523,11 @@ async def test_options_heater_shows_self_heal(hass: HomeAssistant) -> None:
 async def test_options_ac_hides_self_heal(hass: HomeAssistant) -> None:
     keys = await _options_keys(hass, DEVICE_TYPE_AC)
     assert not any(key.startswith("self_heal") for key in keys)
+
+
+async def test_options_swing_is_ac_only(hass: HomeAssistant) -> None:
+    assert "swing_enabled" in await _options_keys(hass, DEVICE_TYPE_AC)
+
+
+async def test_options_heater_hides_swing(hass: HomeAssistant) -> None:
+    assert "swing_enabled" not in await _options_keys(hass, DEVICE_TYPE_HEATER)

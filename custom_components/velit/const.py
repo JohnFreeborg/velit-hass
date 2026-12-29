@@ -5,6 +5,9 @@ DOMAIN = "velit"
 # Options keys — stored in config entry options dict.
 CONF_POLL_INTERVAL = "poll_interval"
 CONF_UNAVAILABLE_ON_FAULT = "unavailable_on_fault"
+# Swing control (AC only). Opt-in: every AC sampled answers the swing query, and
+# nothing in the protocol reports the model or whether it has motorized vanes.
+CONF_SWING_ENABLED = "swing_enabled"
 # Error 16 self-heal (heater only) — see VelitHeaterCoordinator._maybe_self_heal.
 CONF_SELF_HEAL_ENABLED = "self_heal_enabled"
 CONF_SELF_HEAL_HOURS = "self_heal_hours"
@@ -87,6 +90,7 @@ AC_CMD_THERMOSTAT_TEMP = 0x03
 AC_CMD_FAN_SPEED = 0x04
 AC_CMD_INLET_AIR_TEMP = 0x07
 AC_CMD_FAULT = 0x0B
+AC_CMD_SWING = 0x10
 
 # Temperature encoding — both devices transmit hex values, not raw degrees.
 # C range: 4–37 displayed, 0x04–0x25 transmitted

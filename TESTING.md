@@ -96,7 +96,7 @@ against a real unit. All AC results should be reported as new findings.**
 - [ ] HVAC mode: cool, heat, fan only, dry — each acknowledged by device
 - [ ] Presets: energy saving, sleep, turbo — each acknowledged
 - [ ] Fan speed 1–5 — each acknowledged
-- [ ] Swing on/off — acknowledged
+- [ ] Swing on/off (with Swing control enabled in the options) — vanes start and stop
 - [ ] Target temperature — acknowledged
 
 **Open questions requiring hardware confirmation**

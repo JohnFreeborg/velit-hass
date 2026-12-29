@@ -50,6 +50,7 @@ from .const import (
     CONF_SELF_HEAL_MIN_HOLD,
     CONF_SELF_HEAL_REF_DELTA,
     CONF_SELF_HEAL_REF_ENTITY,
+    CONF_SWING_ENABLED,
     CONF_UNAVAILABLE_ON_FAULT,
     DEVICE_TYPE_AC,
     DEVICE_TYPE_HEATER,
@@ -354,4 +355,9 @@ class VelitOptionsFlow(OptionsFlow):
                     min=20, max=2000, step=10, mode=NumberSelectorMode.BOX,
                 )),
             })
+        else:
+            schema[vol.Required(
+                CONF_SWING_ENABLED,
+                default=current.get(CONF_SWING_ENABLED, False),
+            )] = BooleanSelector()
         return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))

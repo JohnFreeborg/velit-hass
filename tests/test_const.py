@@ -13,6 +13,7 @@ from custom_components.velit.const import (
     AC_CMD_INLET_AIR_TEMP,
     AC_CMD_ONOFF_STATE,
     AC_CMD_OPERATION_MODE,
+    AC_CMD_SWING,
     AC_CMD_THERMOSTAT_TEMP,
     HEATER_CMD_GET_FIRMWARE_VERSION,
     HEATER_CMD_QUERY_STATE_1,
@@ -49,3 +50,4 @@ def test_ac_command_codes() -> None:
     assert AC_CMD_FAN_SPEED == 0x04
     assert AC_CMD_INLET_AIR_TEMP == 0x07
     assert AC_CMD_FAULT == 0x0B
+    assert AC_CMD_SWING == 0x10

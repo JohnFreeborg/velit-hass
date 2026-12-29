@@ -30,7 +30,9 @@ from custom_components.velit.const import (
     AC_CMD_ONOFF_STATE,
     AC_CMD_OPERATION_MODE,
     AC_CMD_THERMOSTAT_TEMP,
-    AC_CMD_FAN_SPEED
+    AC_CMD_FAN_SPEED,
+    AC_CMD_SWING,
+    CONF_SWING_ENABLED,
     )
 
 # ---------------------------------------------------------------------------
@@ -703,3 +705,56 @@ class TestFailedCommands:
         coord._client.send_command = AsyncMock(return_value=None)
         with pytest.raises(HomeAssistantError):
             await entity.async_set_temperature(temperature=22)
+
+
+# ---------------------------------------------------------------------------
+# AC swing — opt-in through the options
+# ---------------------------------------------------------------------------
+
+
+class TestACSwing:
+    @staticmethod
+    def _entity(options=None, swing=None):
+        coord = _make_ac_coord(data={**_make_ac_coord().data, "swing": swing})
+        entry = _make_entry(device_type="ac", options=options)
+        return VelitACClimateEntity(coord, entry), coord
+
+    def test_hidden_by_default(self):
+        entity, _ = self._entity()
+        assert not entity.supported_features & ClimateEntityFeature.SWING_MODE
+
+    def test_shown_when_enabled(self):
+        entity, _ = self._entity(options={CONF_SWING_ENABLED: True})
+        assert entity.supported_features & ClimateEntityFeature.SWING_MODE
+        assert entity.supported_features & ClimateEntityFeature.FAN_MODE
+        assert entity.swing_modes == ["on", "off"]
+        # Enabling one AC must not turn swing on for another.
+        other, _ = self._entity()
+        assert not other.supported_features & ClimateEntityFeature.SWING_MODE
+
+    @pytest.mark.parametrize(("code", "expected"), [(1, "on"), (2, "off"), (None, None), (9, None)])
+    def test_state(self, code, expected):
+        entity, _ = self._entity(options={CONF_SWING_ENABLED: True}, swing=code)
+        assert entity.swing_mode == expected
+
+    @pytest.mark.parametrize(("mode", "code"), [("on", 0x01), ("off", 0x02)])
+    async def test_set_swing(self, mode, code):
+        entity, coord = self._entity(options={CONF_SWING_ENABLED: True})
+        await entity.async_set_swing_mode(mode)
+        coord._client.send_command.assert_awaited_once_with(AC_CMD_SWING, bytes([code]))
+        assert coord._post_command_fast_polls == 6
+        coord.async_request_refresh.assert_called_once()
+
+    async def test_invalid_mode_sends_nothing(self):
+        entity, coord = self._entity(options={CONF_SWING_ENABLED: True})
+        await entity.async_set_swing_mode("both")
+        coord._client.send_command.assert_not_awaited()
+
+    async def test_no_reply_raises(self):
+        from homeassistant.exceptions import HomeAssistantError
+
+        entity, coord = self._entity(options={CONF_SWING_ENABLED: True})
+        coord._client.send_command = AsyncMock(return_value=None)
+        with pytest.raises(HomeAssistantError):
+            await entity.async_set_swing_mode("on")
+        coord.async_request_refresh.assert_not_called()

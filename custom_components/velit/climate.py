@@ -15,6 +15,8 @@ import logging
 from typing import Any
 
 from homeassistant.components.climate import (
+    SWING_OFF,
+    SWING_ON,
     ClimateEntity,
     ClimateEntityFeature,
     HVACAction,
@@ -29,6 +31,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .commands import async_send_checked
 from .const import (
+    CONF_SWING_ENABLED,
     CONF_UNAVAILABLE_ON_FAULT,
     DEVICE_TYPE_HEATER,
     DOMAIN,
@@ -44,7 +47,8 @@ from .const import (
     AC_CMD_ONOFF_STATE,
     AC_CMD_OPERATION_MODE,
     AC_CMD_THERMOSTAT_TEMP,
-    AC_CMD_FAN_SPEED
+    AC_CMD_FAN_SPEED,
+    AC_CMD_SWING,
 )
 from .coordinator import VelitACCoordinator, VelitHeaterCoordinator
 from .packet_utils import celsius_to_fahrenheit, fahrenheit_to_celsius
@@ -62,6 +66,9 @@ _AC_MODE_ENERGY_SAVING = 4
 _AC_MODE_SLEEP = 5
 _AC_MODE_TURBO = 6
 _AC_MODE_VENT = 8
+
+# AC swing codes (func 0x10). On is 1 and off is 2, the reverse of power (0x01).
+_AC_SWING_CODES = {SWING_ON: 0x01, SWING_OFF: 0x02}
 
 # Preset names used in HA for AC modes that don't map directly to HVACMode.
 AC_PRESET_NONE = "Cooling"
@@ -344,6 +351,8 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
       sleep          — protocol mode 0x05
       turbo          — protocol mode 0x06
 
+    Swing (on/off) is offered only when enabled in the options.
+
     Note: Fan (0x03) and Vent (0x08) are both mapped to FAN_ONLY — the
     functional difference between them is unconfirmed without hardware testing.
     """
@@ -392,6 +401,9 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
             name=entry.data.get(CONF_NAME, entry.data["address"]),
             manufacturer="Velit",
         )
+        if entry.options.get(CONF_SWING_ENABLED, False):
+            self._attr_supported_features |= ClimateEntityFeature.SWING_MODE
+            self._attr_swing_modes = list(_AC_SWING_CODES)
         # Tracks the last non-preset HVAC mode so we can restore it when
         # clearing a preset (protocol requires resending the base mode code).
         self._last_hvac_mode: HVACMode = HVACMode.COOL
@@ -456,6 +468,13 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
         if self.coordinator.data is None:
             return None
         return str(self.coordinator.data["fan_speed"])
+
+    @property
+    def swing_mode(self) -> str | None:
+        if self.coordinator.data is None:
+            return None
+        code = self.coordinator.data.get("swing")
+        return next((mode for mode, value in _AC_SWING_CODES.items() if value == code), None)
 
     @property
     def hvac_action(self) -> HVACAction | None:
@@ -553,6 +572,18 @@ class VelitACClimateEntity(CoordinatorEntity[VelitACCoordinator], ClimateEntity)
             _LOGGER.warning("Ignoring invalid fan mode %r — must be one of %s", fan_mode, FAN_MODES)
             return
         await async_send_checked(self.coordinator._client, AC_CMD_FAN_SPEED, bytes([int(fan_mode)]))
+        self.coordinator._post_command_fast_polls = 6
+        await self.coordinator.async_request_refresh()
+
+    async def async_set_swing_mode(self, swing_mode: str) -> None:
+        """Start or stop the vanes. Stopping leaves them where they are."""
+        code = _AC_SWING_CODES.get(swing_mode)
+        if code is None:
+            _LOGGER.warning(
+                "Ignoring invalid swing mode %r — must be one of %s", swing_mode, list(_AC_SWING_CODES)
+            )
+            return
+        await async_send_checked(self.coordinator._client, AC_CMD_SWING, bytes([code]))
         self.coordinator._post_command_fast_polls = 6
         await self.coordinator.async_request_refresh()
 
