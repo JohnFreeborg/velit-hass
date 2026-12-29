@@ -703,3 +703,46 @@ class TestFailedCommands:
         coord._client.send_command = AsyncMock(return_value=None)
         with pytest.raises(HomeAssistantError):
             await entity.async_set_temperature(temperature=22)
+
+
+# ---------------------------------------------------------------------------
+# Optimistic state — first state write after a command
+# ---------------------------------------------------------------------------
+
+class TestOptimisticFirstWrite:
+    """The state write right after a command must already show the requested value.
+
+    async_write_ha_state() reads the state properties, and those drop the
+    optimistic value when the fast poll window is not armed. Reading the
+    property inside the mocked write catches the two being set out of order.
+    """
+
+    @staticmethod
+    def _record_on_write(entity, prop):
+        written = []
+        entity.async_write_ha_state.side_effect = lambda: written.append(getattr(entity, prop))
+        return written
+
+    async def test_heater_hvac_mode(self):
+        entity, _ = _heater_entity()  # actual = HEAT
+        written = self._record_on_write(entity, "hvac_mode")
+        await entity.async_set_hvac_mode(HVACMode.OFF)
+        assert written == [HVACMode.OFF]
+
+    async def test_heater_preset_mode(self):
+        entity, _ = _heater_entity()  # actual = Manual
+        written = self._record_on_write(entity, "preset_mode")
+        await entity.async_set_preset_mode("Auto")
+        assert written == ["Auto"]
+
+    async def test_ac_hvac_mode(self):
+        entity, _ = _ac_entity()  # actual = COOL
+        written = self._record_on_write(entity, "hvac_mode")
+        await entity.async_set_hvac_mode(HVACMode.FAN_ONLY)
+        assert written == [HVACMode.FAN_ONLY]
+
+    async def test_ac_preset_mode(self):
+        entity, _ = _ac_entity()  # actual = no preset
+        written = self._record_on_write(entity, "preset_mode")
+        await entity.async_set_preset_mode(AC_PRESET_TURBO)
+        assert written == [AC_PRESET_TURBO]
