@@ -139,6 +139,9 @@ def _validate_response_checksum(raw: bytes) -> bool:
 _RECONNECT_DELAY_INITIAL = 1.0  # seconds
 _RECONNECT_DELAY_MAX = 30.0     # seconds
 _COMMAND_INTERVAL = AC_COMMAND_INTERVAL_MS / 1000.0  # convert to seconds
+# While marked unavailable, allow one probe command through at this interval so
+# a device that recovers without a BLE drop can clear the unavailable state.
+_UNAVAILABLE_PROBE_INTERVAL = 30.0  # seconds
 
 
 class VelitACClient:
@@ -177,6 +180,7 @@ class VelitACClient:
         self.unavailable = False
         self._consecutive_failures = 0
         self._last_command_time: float = 0.0
+        self._last_unavailable_probe: float = 0.0
         self._queue_task: asyncio.Task | None = None
         self._reconnect_task: asyncio.Task | None = None
 
@@ -257,8 +261,15 @@ class VelitACClient:
         consecutive failures.
         """
         if self.unavailable:
-            _LOGGER.debug("send_command skipped — device marked unavailable")
-            return None
+            # Let one probe command through periodically so the device can
+            # recover without requiring a BLE drop or an entry reload. A
+            # successful response clears the unavailable state.
+            now = time.monotonic()
+            if now - self._last_unavailable_probe < _UNAVAILABLE_PROBE_INTERVAL:
+                _LOGGER.debug("send_command skipped — device marked unavailable")
+                return None
+            self._last_unavailable_probe = now
+            _LOGGER.debug("Device marked unavailable — sending probe command (func 0x%02X)", func)
 
         if not self._connected:
             _LOGGER.debug("send_command called while not connected")
@@ -307,6 +318,9 @@ class VelitACClient:
 
             if result is not None:
                 self._consecutive_failures = 0
+                if self.unavailable:
+                    self.unavailable = False
+                    _LOGGER.info("Device at %s recovered — clearing unavailable state", self._address)
                 return result
 
             if attempt == 0:
