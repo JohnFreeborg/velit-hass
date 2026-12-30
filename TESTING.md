@@ -55,7 +55,6 @@ Work through these in order. The heater should be powered on throughout.
 
 **Sensors — verify values are plausible**
 - [ ] Inlet temperature matches physical expectation for ambient conditions
-- [ ] Supply voltage reads approximately 12–13V (12V DC system)
 - [ ] Fault sensor shows "No Fault" during normal operation
 - [ ] Machine state reflects actual device state (standby when off, normal when running)
 
@@ -99,7 +98,6 @@ Work through these in order. The AC should be powered on throughout.
 - [ ] Are Fan mode (0x03) and Vent mode (0x08) functionally different?
   Note observed behaviour for each.
 - [ ] What does the fault query (0x0B) response look like in normal operation?
-  Capture the raw bytes from the HA diagnostic sensor and include in your PR.
 - [ ] What does the inlet temperature query (0x07) response look like?
   Note the raw value and the ambient temperature at time of capture.
 
